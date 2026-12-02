@@ -1,0 +1,123 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&display=swap">
+<style>body{margin:0;background:#111}canvas{display:block}</style></head>
+<body><canvas id="c" width="1080" height="1920"></canvas>
+<script src="imgs.js"></script>
+<script>
+const C = {blackberry:'#37263F', lavender:'#DDD3F0', citron:'#F0EEBA', chalk:'#FAF7F2', peach:'#F1CDC2'};
+const W=1080, H=1920, FPS=30;
+const cv=document.getElementById('c'), x=cv.getContext('2d');
+const load = src => new Promise(r=>{const i=new Image(); i.onload=()=>r(i); i.src=src;});
+const ease = t => t<0?0:t>1?1:1-Math.pow(1-t,3);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+function fundo(t, cor1, cor2){
+  const g=x.createLinearGradient(0,0,W,H); g.addColorStop(0,cor1); g.addColorStop(1,cor2);
+  x.fillStyle=g; x.fillRect(0,0,W,H);
+  // bolhas orgânicas suaves
+  x.globalAlpha=.35; x.fillStyle=C.citron;
+  x.beginPath(); x.arc(880+Math.sin(t*0.8)*30, 300+Math.cos(t*0.6)*25, 260, 0, 7); x.fill();
+  x.fillStyle=C.peach; x.beginPath(); x.arc(160+Math.cos(t*0.7)*30, 1650+Math.sin(t*0.5)*25, 300, 0, 7); x.fill();
+  x.globalAlpha=1;
+}
+function foto(img, cx, cy, size, zoom, alpha, raio=48, sombra=true){
+  x.save(); x.globalAlpha=alpha;
+  const s=size*zoom, l=cx-s/2, tp=cy-s/2;
+  if(sombra){ x.shadowColor='rgba(55,38,63,.25)'; x.shadowBlur=60; x.shadowOffsetY=24; }
+  x.beginPath(); x.roundRect(cx-size/2, cy-size/2, size, size, raio); x.fillStyle='#fff'; x.fill();
+  x.shadowColor='transparent'; x.clip();
+  x.drawImage(img, l, tp, s, s); x.restore();
+}
+function texto(t, cx, y, tam, cor, peso=800, alpha=1, maxW=920, lh=1.12){
+  x.save(); x.globalAlpha=alpha; x.fillStyle=cor; x.textAlign='center'; x.textBaseline='top';
+  x.font=`${peso} ${tam}px Inter, -apple-system, sans-serif`;
+  t=t.replace(/R\$ (\d)/g,'R$\u00a0$1'); const palavras=t.split(' '); const linhas=[]; let l='';
+  for(const p of palavras){ const tt=l?l+' '+p:p; if(x.measureText(tt).width>maxW && l){linhas.push(l); l=p;} else l=tt; }
+  linhas.push(l);
+  linhas.forEach((ln,i)=>x.fillText(ln, cx, y+i*tam*lh)); x.restore(); return linhas.length*tam*lh;
+}
+function pilula(t, cx, y, tam, fundoCor, cor, alpha=1){
+  x.save(); x.globalAlpha=alpha; x.font=`700 ${tam}px Inter, sans-serif`;
+  const w=x.measureText(t).width+tam*1.6, h=tam*1.9;
+  x.fillStyle=fundoCor; x.beginPath(); x.roundRect(cx-w/2, y, w, h, h/2); x.fill();
+  x.fillStyle=cor; x.textAlign='center'; x.textBaseline='middle'; x.fillText(t, cx, y+h/2+2); x.restore();
+}
+function fade(t,a,b,d=.35){ return clamp(Math.min((t-a)/d,(b-t)/d),0,1); }
+
+// ---------- vídeo de produto (12 s)
+function cenaProduto(t, d, im){
+  fundo(t, C.chalk, C.lavender);
+  // 1) gancho 0–2.6
+  if(t<2.8){ const a=fade(t,0,2.8,.3), e=ease(t/0.6);
+    pilula('achadinho Nuvi', W/2, 250, 40, C.blackberry, C.chalk, a);
+    texto(d.gancho, W/2, 380, 92, C.blackberry, 900, a);
+    foto(im[0], W/2, 1200, 700*e+1, 1+t*0.04, a); }
+  // 2) amostra 2.6–5.8
+  if(t>2.5 && t<6.0){ const a=fade(t,2.5,6.0), k=(t-2.5)/3.5;
+    foto(im[1], W/2, 820, 900, 1.05+k*0.12, a);
+    texto(d.b1, W/2, 1380, 72, C.blackberry, 800, a); }
+  // 3) modelo 5.7–8.9
+  if(t>5.7 && t<9.0){ const a=fade(t,5.7,9.0), k=(t-5.7)/3.3;
+    foto(im[2], W/2, 820, 900, 1.12-k*0.10, a);
+    texto(d.b2, W/2, 1380, 72, C.blackberry, 800, a); }
+  // 4) preço 8.8–10.7
+  if(t>8.8 && t<10.8){ const a=fade(t,8.8,10.8,.25), e=ease((t-8.8)/.5);
+    foto(im[0], W/2, 700, 560, 1, a);
+    x.save(); x.globalAlpha=a; x.translate(W/2,1200); x.scale(.7+.3*e,.7+.3*e);
+    texto('R$ 30', 0, -40, 230, C.blackberry, 900, 1); x.restore();
+    pilula('leve 4 por R$ 100', W/2, 1480, 52, C.citron, C.blackberry, a); }
+  // 5) fechamento 10.6–12
+  if(t>10.6){ fim(t-10.6); }
+}
+function fim(u){ const a=clamp(u/.35,0,1);
+  x.save(); x.globalAlpha=a; x.fillStyle=C.blackberry; x.fillRect(0,0,W,H); x.restore();
+  x.save(); x.globalAlpha=a; x.filter='brightness(0) invert(1)';
+  const L=window._logo, lw=640, lh=lw*L.height/L.width; x.drawImage(L, W/2-lw/2, 640, lw, lh); x.restore();
+  texto('achou. amou.', W/2, 900, 96, C.citron, 900, a);
+  texto('nuvibeauty.com.br', W/2, 1060, 54, C.chalk, 600, a);
+  pilula('tudo por R$ 30 cada', W/2, 1210, 44, C.lavender, C.blackberry, a);
+}
+// ---------- vídeo do kit (12 s)
+function cenaKit(t, todos){
+  fundo(t, C.chalk, C.peach);
+  if(t<3){ const a=fade(t,0,3,.3);
+    pilula('Clube Nuvi', W/2, 250, 40, C.blackberry, C.chalk, a);
+    texto('escolha 4 achadinhos', W/2, 380, 96, C.blackberry, 900, a);
+    texto('e pague R$ 100', W/2, 600, 96, C.blackberry, 900, a);
+    foto(todos[0], W/2, 1300, 700, 1+t*.04, a); }
+  if(t>2.8 && t<10.2){ const a=fade(t,2.8,10.2,.3);
+    const k=t-2.8; const n=todos.length;
+    for(let i=0;i<n;i++){ const ap=ease((k-i*0.55)/0.5); if(ap<=0) continue;
+      const col=i%2, row=Math.floor(i/2); const cx=300+col*480, cy=420+row*450;
+      foto(todos[i], cx, cy, 400*ap, 1, a*ap, 36); }
+    if(k>3.6) texto('R$ 30 cada · 4 por R$ 100', W/2, 1540, 60, C.blackberry, 800, a*clamp((k-3.6)/.4,0,1)); }
+  if(t>10){ fim(t-10); }
+}
+
+async function gravar(cena, dur){
+  await document.fonts.ready;
+  const stream=cv.captureStream(FPS);
+  const rec=new MediaRecorder(stream,{mimeType:'video/mp4;codecs=avc1.640028', videoBitsPerSecond:9_000_000});
+  const partes=[]; rec.ondataavailable=e=>e.data.size&&partes.push(e.data);
+  const pronto=new Promise(r=>rec.onstop=r);
+  rec.start(); const t0=performance.now();
+  await new Promise(res=>{ function tick(){ const t=(performance.now()-t0)/1000; cena(Math.min(t,dur)); if(t<dur) requestAnimationFrame(tick); else res(); } tick(); });
+  rec.stop(); await pronto;
+  const blob=new Blob(partes,{type:'video/mp4'}); const buf=await blob.arrayBuffer();
+  let s=''; const u=new Uint8Array(buf); for(let i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));
+  return btoa(s);
+}
+window.rodar = async (tipo, chave, d) => {
+  window._logo = await load(IMGS._logo);
+  if(tipo==='kit'){ const todos=[]; for(const k of Object.keys(IMGS)) if(k!=='_logo') todos.push(await load(IMGS[k][0]));
+    return gravar(t=>cenaKit(t,todos), 12.3); }
+  const im=[]; for(const s of IMGS[chave]) im.push(await load(s));
+  return gravar(t=>cenaProduto(t,d,im), 12.3);
+};
+window.quadro = async (tipo, chave, d, t) => { // para conferir um quadro sem gravar
+  window._logo = await load(IMGS._logo); await document.fonts.ready;
+  if(tipo==='kit'){ const todos=[]; for(const k of Object.keys(IMGS)) if(k!=='_logo') todos.push(await load(IMGS[k][0])); cenaKit(t,todos); }
+  else { const im=[]; for(const s of IMGS[chave]) im.push(await load(s)); cenaProduto(t,d,im); }
+  return cv.toDataURL('image/jpeg',.8);
+};
+</script></body></html>
